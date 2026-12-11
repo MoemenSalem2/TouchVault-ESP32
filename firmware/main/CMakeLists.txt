@@ -1,0 +1,18 @@
+idf_component_register(
+    SRCS
+        "app_main.c"
+        "ble_hid_service.c"
+        "ble_proximity.c"
+        "touch_driver.c"
+        "nvs_vault.c"
+        "serial_cli.c"
+    INCLUDE_DIRS
+        "include"
+    REQUIRES
+        touchvault_core
+        nvs_flash
+        bt
+        mbedtls
+        driver
+        esp_timer
+)

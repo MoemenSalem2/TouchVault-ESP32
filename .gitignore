@@ -1,0 +1,17 @@
+# ESP-IDF build artifacts and generated configuration
+firmware/build/
+firmware/managed_components/
+firmware/sdkconfig
+firmware/sdkconfig.old
+
+# Host test binaries and objects
+tests/touchvault_tests
+tests/touchvault_tests.exe
+tests/*.o
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

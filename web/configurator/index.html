@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TouchVault Configurator</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <div class="app-shell">
+    <header class="site-header">
+      <div class="brand-block">
+        <h1>TouchVault Bench Configurator</h1>
+        <p class="brand-subtitle">Offline USB WebSerial console (115200 baud) for ESP32-U</p>
+      </div>
+
+      <div class="header-controls">
+        <nav class="top-nav" aria-label="Console navigation">
+          <a class="nav-link" href="#sec-vault">Vault</a>
+          <a class="nav-link" href="#sec-proximity">Proximity</a>
+          <a class="nav-link" href="#sec-touch">Touch</a>
+          <a class="nav-link" href="#sec-macros">Macros</a>
+          <a class="nav-link" href="#sec-log">Serial Log</a>
+          <a class="nav-link nav-link-accent" href="../flasher/index.html">ROM Flasher</a>
+        </nav>
+        <button type="button" id="theme-toggle" class="btn" aria-pressed="false">Dark theme</button>
+      </div>
+    </header>
+
+    <div id="serial-compat-banner" class="notice-banner notice-error" role="alert" hidden>
+      <h2>Web Serial API unavailable in this browser</h2>
+      <p>TouchVault Configurator requires <code>navigator.serial</code> (available in Chromium-based browsers such as Chrome, Edge, or Brave over <code>file://</code>, <code>localhost</code>, or HTTPS). Firefox and Safari do not expose Web Serial.</p>
+    </div>
+
+    <section class="connection-panel" aria-labelledby="conn-heading">
+      <div class="connection-bar">
+        <div class="conn-status-rail" id="conn-status-rail" data-state="disconnected">
+          <span class="conn-status-label" id="conn-heading">USB Serial Link</span>
+          <span class="conn-status-value" id="conn-state-text" aria-live="polite">Disconnected. Connect ESP32-U over USB to inspect or edit device state.</span>
+        </div>
+
+        <div class="connection-actions">
+          <button type="button" id="btn-connect" class="btn btn-primary">Connect USB (115200)</button>
+          <button type="button" id="btn-refresh" class="btn" disabled>Refresh</button>
+          <label class="checkbox-field" for="chk-autopoll">
+            <input type="checkbox" id="chk-autopoll" disabled>
+            <span>Auto-poll (2s)</span>
+          </label>
+          <button type="button" id="btn-reboot" class="btn" disabled>Reboot Device</button>
+        </div>
+      </div>
+
+      <dl class="telemetry-strip" aria-label="Device live telemetry">
+        <div class="telemetry-item">
+          <dt>Firmware</dt>
+          <dd id="stat-version">Not connected</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Vault State</dt>
+          <dd id="stat-vault">Not connected</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Target OS</dt>
+          <dd id="stat-os">Not connected</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>BLE HID</dt>
+          <dd id="stat-ble-hid">Not connected</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Proximity State</dt>
+          <dd id="stat-prox">Not connected</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>RSSI</dt>
+          <dd id="stat-rssi">--</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Touch Raw / Base</dt>
+          <dd id="stat-touch">--</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Touch / Presence</dt>
+          <dd id="stat-presence">--</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Stored Macros</dt>
+          <dd id="stat-macros">--</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Auto-Locks</dt>
+          <dd id="stat-locks">--</dd>
+        </div>
+      </dl>
+    </section>
+
+    <main id="main-content" tabindex="-1">
+      <div class="workspace-grid">
+        <div class="rail-column">
+          <section class="panel" id="sec-vault" aria-labelledby="vault-heading">
+            <div class="panel-header">
+              <h2 id="vault-heading">Vault Security</h2>
+            </div>
+            <p class="panel-desc">Software AES-256-GCM macro vault stored in NVS flash. Locking zeroizes decrypted secrets in device RAM immediately.</p>
+
+            <form id="form-vault" class="form-stack" novalidate>
+              <div class="field">
+                <label for="vault-pin">Vault PIN (4 to 64 chars, no spaces)</label>
+                <div class="input-row">
+                  <input type="password" id="vault-pin" minlength="4" maxlength="64" autocomplete="off" placeholder="Enter PIN" disabled>
+                  <button type="button" id="btn-toggle-pin" class="btn btn-sm" aria-pressed="false" aria-label="Show Vault PIN" disabled>Show</button>
+                </div>
+              </div>
+
+              <label class="checkbox-field" for="chk-vault-force">
+                <input type="checkbox" id="chk-vault-force" disabled>
+                <span>Force overwrite existing vault on Initialize</span>
+              </label>
+
+              <div class="button-group">
+                <button type="button" id="btn-vault-unlock" class="btn btn-primary" disabled>Unlock Vault</button>
+                <button type="button" id="btn-vault-lock" class="btn" disabled>Lock &amp; Zeroize</button>
+                <button type="button" id="btn-vault-init" class="btn" disabled>Initialize Vault</button>
+              </div>
+            </form>
+
+            <h3 class="subsection-title">Device Reset</h3>
+            <div class="button-group">
+              <button type="button" id="btn-factory-reset" class="btn btn-danger" disabled>Factory Reset</button>
+            </div>
+
+            <div id="vault-feedback" class="state-box" data-tone="idle" role="status" aria-live="polite" style="margin-top: 0.75rem;">
+              Connect a TouchVault device to initialize, unlock, or lock the encrypted macro vault.
+            </div>
+          </section>
+
+          <section class="panel" id="sec-proximity" aria-labelledby="prox-heading">
+            <div class="panel-header">
+              <h2 id="prox-heading">Target OS &amp; Proximity</h2>
+            </div>
+            <p class="panel-desc">Configure the OS lock shortcut and RSSI hysteresis state machine. Saved in plaintext NVS so auto-lock operates at boot.</p>
+
+            <form id="form-os" class="form-stack" novalidate>
+              <div class="field">
+                <label for="cfg-os">Target OS Lock Shortcut</label>
+                <div class="input-row">
+                  <select id="cfg-os" disabled>
+                    <option value="windows">Windows (Win + L)</option>
+                    <option value="macos">macOS (Ctrl + Cmd + Q)</option>
+                    <option value="linux">Linux (Super + L)</option>
+                  </select>
+                  <button type="submit" id="btn-save-os" class="btn" disabled>Apply OS</button>
+                </div>
+              </div>
+            </form>
+
+            <h3 class="subsection-title">Proximity Auto-Lock Thresholds</h3>
+            <form id="form-prox" class="form-stack" novalidate>
+              <div class="button-group">
+                <label class="checkbox-field" for="prox-enabled">
+                  <input type="checkbox" id="prox-enabled" disabled>
+                  <span>Proximity enabled</span>
+                </label>
+                <label class="checkbox-field" for="prox-lock-disc">
+                  <input type="checkbox" id="prox-lock-disc" disabled>
+                  <span>Lock on disconnect</span>
+                </label>
+              </div>
+              <label class="checkbox-field" for="prox-gate-unlock">
+                <input type="checkbox" id="prox-gate-unlock" disabled>
+                <span>Keep vault unlocked across auto-lock (require phone near for touch unlock)</span>
+              </label>
+
+              <div class="field">
+                <label for="prox-mode">Tracking Mode</label>
+                <select id="prox-mode" disabled>
+                  <option value="0">0: Persistent Connection RSSI</option>
+                  <option value="1">1: Bonded IRK Scan</option>
+                  <option value="2">2: Hybrid (Connection RSSI + IRK Fallback)</option>
+                </select>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="prox-lock-rssi">Lock RSSI (dBm)</label>
+                  <input type="number" id="prox-lock-rssi" min="-120" max="-10" value="-74" disabled>
+                </div>
+                <div class="field">
+                  <label for="prox-unlock-rssi">Unlock RSSI (dBm)</label>
+                  <input type="number" id="prox-unlock-rssi" min="-120" max="-10" value="-62" disabled>
+                </div>
+                <div class="field">
+                  <label for="prox-away-grace">Away Grace (ms)</label>
+                  <input type="number" id="prox-away-grace" min="0" max="120000" value="6000" disabled>
+                </div>
+                <div class="field">
+                  <label for="prox-disc-grace">Disconnect Grace (ms)</label>
+                  <input type="number" id="prox-disc-grace" min="0" max="60000" value="3000" disabled>
+                </div>
+                <div class="field">
+                  <label for="prox-cooldown">Cooldown (ms)</label>
+                  <input type="number" id="prox-cooldown" min="1000" max="300000" value="15000" disabled>
+                </div>
+                <div class="field">
+                  <label for="prox-poll">Poll Interval (ms)</label>
+                  <input type="number" id="prox-poll" min="100" max="5000" value="500" disabled>
+                </div>
+                <div class="field">
+                  <label for="prox-alpha">EMA Alpha (%)</label>
+                  <input type="number" id="prox-alpha" min="10" max="100" value="35" disabled>
+                </div>
+              </div>
+
+              <div class="button-group">
+                <button type="submit" id="btn-save-prox" class="btn btn-primary" disabled>Save Proximity Config</button>
+              </div>
+              <div id="prox-feedback" class="state-box" role="status" aria-live="polite" hidden></div>
+            </form>
+          </section>
+
+          <section class="panel" id="sec-touch" aria-labelledby="touch-heading">
+            <div class="panel-header">
+              <h2 id="touch-heading">Capacitive Touch Calibration</h2>
+            </div>
+            <div class="caution-box">
+              <strong>Strapping Pad Caution:</strong> ESP32 touch pads <code>1 (GPIO0)</code>, <code>2 (GPIO2)</code>, and <code>5 (GPIO12)</code> are boot-strapping pins. Prefer pad <code>0 (GPIO4)</code> or safe pads <code>3, 4, 6, 7, 8, 9</code>.
+            </div>
+
+            <form id="form-touch" class="form-stack" novalidate>
+              <label class="checkbox-field" for="touch-enabled">
+                <input type="checkbox" id="touch-enabled" disabled>
+                <span>Touch gating enabled</span>
+              </label>
+
+              <div class="field">
+                <label for="touch-pad">Capacitive Touch Pad (0 to 9)</label>
+                <select id="touch-pad" disabled>
+                  <option value="0">Pad 0 (GPIO4, recommended default)</option>
+                  <option value="1">Pad 1 (GPIO0, strapping pin caution)</option>
+                  <option value="2">Pad 2 (GPIO2, strapping pin caution)</option>
+                  <option value="3">Pad 3 (GPIO15)</option>
+                  <option value="4">Pad 4 (GPIO13)</option>
+                  <option value="5">Pad 5 (GPIO12, strapping pin caution)</option>
+                  <option value="6">Pad 6 (GPIO14)</option>
+                  <option value="7">Pad 7 (GPIO27)</option>
+                  <option value="8">Pad 8 (GPIO33)</option>
+                  <option value="9">Pad 9 (GPIO32)</option>
+                </select>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="touch-thresh">Press Threshold (%)</label>
+                  <input type="number" id="touch-thresh" min="5" max="60" value="18" disabled>
+                </div>
+                <div class="field">
+                  <label for="touch-hyst">Release Hysteresis (%)</label>
+                  <input type="number" id="touch-hyst" min="2" max="40" value="8" disabled>
+                </div>
+                <div class="field">
+                  <label for="touch-debounce">Debounce (ms)</label>
+                  <input type="number" id="touch-debounce" min="10" max="500" value="45" disabled>
+                </div>
+                <div class="field">
+                  <label for="touch-hold">Long Hold (ms)</label>
+                  <input type="number" id="touch-hold" min="400" max="5000" value="1200" disabled>
+                </div>
+                <div class="field">
+                  <label for="touch-alpha">Baseline IIR Alpha (per-mille)</label>
+                  <input type="number" id="touch-alpha" min="1" max="200" value="20" disabled>
+                </div>
+                <div class="field">
+                  <label for="touch-presence">Presence Window (s)</label>
+                  <input type="number" id="touch-presence" min="1" max="60" value="10" disabled>
+                </div>
+              </div>
+
+              <div class="button-group">
+                <button type="submit" id="btn-save-touch" class="btn btn-primary" disabled>Save Touch Config</button>
+              </div>
+              <div id="touch-feedback" class="state-box" role="status" aria-live="polite" hidden></div>
+            </form>
+          </section>
+        </div>
+
+        <div class="main-column">
+          <section class="panel" id="sec-ble" aria-labelledby="ble-heading">
+            <div class="panel-header">
+              <h2 id="ble-heading">BLE Peer Tracking &amp; Discovery</h2>
+              <div class="button-group">
+                <button type="button" id="btn-ble-status" class="btn btn-sm" disabled>BLE Status</button>
+                <button type="button" id="btn-ble-bonds" class="btn btn-sm" disabled>Bonded Peers</button>
+                <button type="button" id="btn-ble-pair-phone" class="btn btn-sm" disabled>Bond Phone (60s)</button>
+                <button type="button" id="btn-ble-scan" class="btn btn-primary btn-sm" disabled>Scan BLE Peers (~3s)</button>
+              </div>
+            </div>
+            <p class="panel-desc">Bind a phone or watch identity MAC so proximity auto-lock ignores unrelated BLE traffic and resolves randomized addresses (RPAs).</p>
+
+            <div id="ble-peer-summary" class="state-box" style="margin-bottom: 1rem;">
+              Configured proximity peer: Not connected.
+            </div>
+
+            <form id="form-peer" class="form-stack" novalidate style="margin-bottom: 1rem;">
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="peer-addr-type">Peer Address Type</label>
+                  <select id="peer-addr-type" disabled>
+                    <option value="0">0: Public</option>
+                    <option value="1">1: Random / Identity</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="peer-mac">Peer MAC Address</label>
+                  <input type="text" id="peer-mac" class="mono-input" placeholder="aa:bb:cc:dd:ee:ff" pattern="^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$" disabled>
+                </div>
+              </div>
+
+              <div class="button-group">
+                <button type="submit" id="btn-set-peer" class="btn" disabled>Set Proximity Peer</button>
+                <button type="button" id="btn-clear-peer" class="btn" disabled>Clear Peer</button>
+                <button type="button" id="btn-clear-bonds" class="btn btn-danger" disabled>Clear BLE Bonds</button>
+              </div>
+            </form>
+
+            <div id="ble-scan-state" class="state-box" role="status" aria-live="polite">
+              No BLE scan run yet. Connect via USB and click "Scan BLE Peers (~3s)" to discover nearby advertising devices.
+            </div>
+
+            <div id="ble-scan-table-wrap" class="table-wrap" style="margin-top: 0.75rem;" hidden>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">MAC Address</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">RSSI</th>
+                    <th scope="col">Name</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="ble-scan-tbody"></tbody>
+              </table>
+            </div>
+
+            <div id="ble-bonds-table-wrap" class="table-wrap" style="margin-top: 0.75rem;" hidden>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Bonded Identity MAC</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">IRK</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="ble-bonds-tbody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel" id="sec-macros" aria-labelledby="macros-heading">
+            <div class="panel-header">
+              <h2 id="macros-heading">Encrypted Macro Vault</h2>
+              <button type="button" id="btn-macro-list" class="btn btn-sm" disabled>Reload Slots</button>
+            </div>
+            <p class="panel-desc">Store up to 8 US-QWERTY ASCII macros. Secrets are hex-encoded on send (<code>hex:...</code>) and never printed back by <code>MACRO_LIST</code>. Injection requires physical touch presence.</p>
+
+            <div id="macros-state-box" class="state-box" data-tone="idle" role="status" aria-live="polite" style="margin-bottom: 1rem;">
+              Connect via USB and unlock the vault to inspect and edit macro slots.
+            </div>
+
+            <form id="form-macro" class="form-stack" novalidate style="margin-bottom: 1.25rem;">
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="macro-slot">Slot (0 to 7)</label>
+                  <select id="macro-slot" disabled>
+                    <option value="0">Slot 0</option>
+                    <option value="1">Slot 1</option>
+                    <option value="2">Slot 2</option>
+                    <option value="3">Slot 3</option>
+                    <option value="4">Slot 4</option>
+                    <option value="5">Slot 5</option>
+                    <option value="6">Slot 6</option>
+                    <option value="7">Slot 7</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="macro-trigger">Touch Trigger</label>
+                  <select id="macro-trigger" disabled>
+                    <option value="0">0: CLI Only (manual inject)</option>
+                    <option value="1">1: Short Tap</option>
+                    <option value="2">2: Long Hold</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="macro-label">Label (1 to 24 chars, no spaces)</label>
+                  <input type="text" id="macro-label" maxlength="24" placeholder="work_sudo" disabled>
+                </div>
+                <div class="field">
+                  <label class="checkbox-field" for="macro-enter" style="margin-top: 1.35rem;">
+                    <input type="checkbox" id="macro-enter" disabled>
+                    <span>Append Enter key after typing</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="macro-secret">Secret Payload (printable US-QWERTY ASCII, Tab, or Newline; max 128 bytes)</label>
+                <div class="input-row">
+                  <input type="password" id="macro-secret" class="mono-input" maxlength="128" autocomplete="off" placeholder="Secret string to type over BLE HID" disabled>
+                  <button type="button" id="btn-toggle-secret" class="btn btn-sm" aria-pressed="false" aria-label="Show secret payload" disabled>Show</button>
+                </div>
+                <p class="field-hint" id="macro-secret-hint">0 / 128 bytes. Supports ASCII 0x20 to 0x7E, Tab, and Newline (sent encoded as hex:...).</p>
+              </div>
+
+              <div class="button-group">
+                <button type="submit" id="btn-macro-save" class="btn btn-primary" disabled>Save Macro Slot</button>
+                <button type="button" id="btn-macro-reset-form" class="btn" disabled>Clear Form</button>
+              </div>
+              <div id="macro-feedback" class="state-box" role="status" aria-live="polite" hidden></div>
+            </form>
+
+            <div id="macro-table-wrap" class="table-wrap" hidden>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Slot</th>
+                    <th scope="col">Label</th>
+                    <th scope="col">Trigger</th>
+                    <th scope="col">Enter</th>
+                    <th scope="col">Length</th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="macro-tbody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel" id="sec-log" aria-labelledby="log-heading">
+            <div class="panel-header">
+              <h2 id="log-heading">Serial JSON Log</h2>
+              <div class="button-group">
+                <button type="button" id="btn-toggle-log" class="btn btn-sm" aria-expanded="true" aria-controls="serial-log-drawer">Collapse</button>
+                <button type="button" id="btn-clear-log" class="btn btn-sm">Clear Log</button>
+              </div>
+            </div>
+            <p class="panel-desc">PINs and macro secrets are redacted before entries appear in this drawer.</p>
+            <div id="serial-log-drawer">
+              <div id="serial-log-output" class="log-output" role="log" aria-live="off">No serial traffic recorded yet.</div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <span>TouchVault Bench Configurator, 100% offline USB WebSerial (115200 8N1)</span>
+      <span>Need firmware? <a class="inline-link" href="../flasher/index.html">Open ROM Flasher</a></span>
+    </footer>
+  </div>
+
+  <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+    <h2 id="confirm-title">Confirm Action</h2>
+    <p id="confirm-desc">Confirm this device operation.</p>
+    <div class="dialog-actions">
+      <button type="button" id="confirm-cancel" class="btn">Cancel</button>
+      <button type="button" id="confirm-proceed" class="btn btn-danger">Confirm</button>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

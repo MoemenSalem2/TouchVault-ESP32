@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TouchVault ROM Flasher</title>
+  <link rel="stylesheet" href="flasher.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <div class="app-shell">
+    <header class="site-header">
+      <div class="brand-block">
+        <h1>TouchVault ESP32 ROM Flasher</h1>
+        <p class="brand-subtitle">Offline WebSerial ROM-only SLIP flasher (no stub) with MD5 flash verification</p>
+      </div>
+
+      <div class="header-controls">
+        <nav class="top-nav" aria-label="Flasher navigation">
+          <a class="nav-link" href="#sec-source">Firmware Source</a>
+          <a class="nav-link" href="#sec-partitions">Partitions</a>
+          <a class="nav-link" href="#sec-console">Flash Console</a>
+          <a class="nav-link nav-link-accent" href="../configurator/index.html">Configurator</a>
+        </nav>
+        <button type="button" id="theme-toggle" class="btn" aria-pressed="false">Dark theme</button>
+      </div>
+    </header>
+
+    <div id="serial-compat-banner" class="notice-banner notice-error" role="alert" hidden>
+      <h2>Web Serial API unavailable in this browser</h2>
+      <p>TouchVault ROM Flasher requires <code>navigator.serial</code> (available in Chromium-based browsers such as Chrome, Edge, or Brave over <code>file://</code>, <code>localhost</code>, or HTTPS). Alternatively, use <code>tools/flash.ps1</code> or <code>tools/flash.sh</code>.</p>
+    </div>
+
+    <div id="file-origin-banner" class="notice-banner" hidden>
+      <h2>Opened via local file:// origin</h2>
+      <p>Browsers block <code>fetch()</code> across local files. Use the <strong>Local .bin File Picker</strong> below to select <code>bootloader.bin</code>, <code>partition-table.bin</code>, and <code>touchvault.bin</code> from <code>firmware/prebuilt/</code>.</p>
+    </div>
+
+    <main id="main-content" tabindex="-1">
+      <div class="flasher-grid">
+        <div class="rail-column">
+          <section class="panel" id="sec-source" aria-labelledby="source-heading">
+            <div class="panel-header">
+              <h2 id="source-heading">1. Firmware Source</h2>
+            </div>
+            <p class="panel-desc">Load prebuilt binaries from a local HTTP manifest or pick the three <code>.bin</code> files directly from disk.</p>
+
+            <div class="form-stack">
+              <div class="button-group">
+                <button type="button" id="btn-load-manifest" class="btn">Load Prebuilt Manifest</button>
+                <button type="button" id="btn-clear-files" class="btn">Clear Images</button>
+              </div>
+
+              <div id="source-state-box" class="state-box" data-tone="idle" role="status" aria-live="polite">
+                No firmware images loaded yet. Load the prebuilt manifest or pick local .bin files below.
+              </div>
+
+              <div class="field">
+                <label for="file-bootloader">bootloader.bin (offset 0x1000)</label>
+                <input type="file" id="file-bootloader" accept=".bin">
+              </div>
+
+              <div class="field">
+                <label for="file-parttable">partition-table.bin (offset 0x8000)</label>
+                <input type="file" id="file-parttable" accept=".bin">
+              </div>
+
+              <div class="field">
+                <label for="file-app">touchvault.bin (offset 0x10000)</label>
+                <input type="file" id="file-app" accept=".bin">
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="device-heading">
+            <div class="panel-header">
+              <h2 id="device-heading">2. USB Serial &amp; Bootloader</h2>
+            </div>
+
+            <div class="conn-status-rail" id="flash-status-rail" data-state="idle">
+              <span class="conn-status-label">Flasher State</span>
+              <span class="conn-status-value" id="flash-state-text" aria-live="polite">Idle. Load firmware images and click Flash Firmware to select the ESP32-U serial port.</span>
+            </div>
+
+            <div class="form-stack">
+              <label class="checkbox-field" for="chk-skip-autoreset">
+                <input type="checkbox" id="chk-skip-autoreset">
+                <span>Skip DTR/RTS auto-reset (holding BOOT manually)</span>
+              </label>
+
+              <label class="checkbox-field" for="chk-reboot-after">
+                <input type="checkbox" id="chk-reboot-after" checked>
+                <span>Reboot ESP32-U after MD5 verification</span>
+              </label>
+
+              <div class="button-group">
+                <button type="button" id="btn-flash" class="btn btn-primary" disabled>Flash Firmware</button>
+                <button type="button" id="btn-abort" class="btn" disabled>Abort</button>
+              </div>
+
+              <div class="caution-box" id="manual-boot-help">
+                <strong>Manual Bootloader Entry (if auto-reset fails):</strong>
+                <ol>
+                  <li>Hold the <code>IO0 (BOOT)</code> button on the ESP32-U board.</li>
+                  <li>Tap <code>EN (RST)</code> once, then release <code>IO0 (BOOT)</code>.</li>
+                  <li>Enable "Skip DTR/RTS auto-reset" above and click <strong>Flash Firmware</strong>.</li>
+                </ol>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="main-column">
+          <section class="panel" id="sec-partitions" aria-labelledby="part-heading">
+            <div class="panel-header">
+              <h2 id="part-heading">3. Partition Images &amp; MD5 Verification</h2>
+            </div>
+            <p class="panel-desc">Each loaded partition is written in 1024-byte (0x400) SLIP blocks with 0xFF padding and verified in flash via ROM command <code>SPI_FLASH_MD5 (0x13)</code>.</p>
+
+            <div class="partition-list">
+              <div class="partition-card" id="card-bootloader">
+                <div class="partition-head">
+                  <span class="partition-title">Bootloader</span>
+                  <span class="partition-offset">0x1000</span>
+                </div>
+                <div class="partition-meta" id="meta-bootloader">Not loaded</div>
+                <div class="progress-row">
+                  <progress id="prog-bootloader" max="100" value="0" aria-label="Bootloader flash progress"></progress>
+                  <span class="progress-status" id="stat-bootloader">Pending</span>
+                </div>
+              </div>
+
+              <div class="partition-card" id="card-parttable">
+                <div class="partition-head">
+                  <span class="partition-title">Partition Table</span>
+                  <span class="partition-offset">0x8000</span>
+                </div>
+                <div class="partition-meta" id="meta-parttable">Not loaded</div>
+                <div class="progress-row">
+                  <progress id="prog-parttable" max="100" value="0" aria-label="Partition table flash progress"></progress>
+                  <span class="progress-status" id="stat-parttable">Pending</span>
+                </div>
+              </div>
+
+              <div class="partition-card" id="card-app">
+                <div class="partition-head">
+                  <span class="partition-title">TouchVault Application</span>
+                  <span class="partition-offset">0x10000</span>
+                </div>
+                <div class="partition-meta" id="meta-app">Not loaded</div>
+                <div class="progress-row">
+                  <progress id="prog-app" max="100" value="0" aria-label="TouchVault application flash progress"></progress>
+                  <span class="progress-status" id="stat-app">Pending</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" id="sec-console" aria-labelledby="console-heading">
+            <div class="panel-header">
+              <h2 id="console-heading">ROM Bootloader Console</h2>
+              <button type="button" id="btn-clear-log" class="btn btn-sm">Clear Log</button>
+            </div>
+            <div id="flash-log-output" class="log-output" role="log" aria-live="off">Ready. Load firmware binaries to begin.</div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <span>TouchVault ESP32 ROM Flasher, 100% offline SLIP protocol (115200 baud)</span>
+      <span>Flashed? <a class="inline-link" href="../configurator/index.html">Open Configurator</a></span>
+    </footer>
+  </div>
+
+  <script src="flasher.js"></script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+32a2b2cb8d064fe0780c8efa542a0b6b4cadd380da008e37fa2856836a7f0ad5  bootloader.bin
+a1ba717802b1ca9e3a3bdb9912f3308f363cdddbf01d7837d977e71c9f23c080  partition-table.bin
+4e1462ef5477b0cfc2d89c056fd93abd91827c9cd7a0f544a9f076dfb301ada5  touchvault.bin

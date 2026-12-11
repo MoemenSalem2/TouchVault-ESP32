@@ -1,0 +1,32 @@
+{
+  "name": "TouchVault",
+  "version": "1.0.0",
+  "chipFamily": "ESP32",
+  "builtAt": "2026-12-11T05:57:38Z",
+  "parts": [
+    {
+      "name": "bootloader",
+      "path": "bootloader.bin",
+      "offset": "0x1000",
+      "size": 26848,
+      "md5": "60c465b06fd014d0de15b08074524905",
+      "sha256": "32a2b2cb8d064fe0780c8efa542a0b6b4cadd380da008e37fa2856836a7f0ad5"
+    },
+    {
+      "name": "partition-table",
+      "path": "partition-table.bin",
+      "offset": "0x8000",
+      "size": 3072,
+      "md5": "fa95b6627adea15508904a854c0ee059",
+      "sha256": "a1ba717802b1ca9e3a3bdb9912f3308f363cdddbf01d7837d977e71c9f23c080"
+    },
+    {
+      "name": "touchvault",
+      "path": "touchvault.bin",
+      "offset": "0x10000",
+      "size": 600160,
+      "md5": "35540f77c19b5332e3fb2f50ceaf39af",
+      "sha256": "4e1462ef5477b0cfc2d89c056fd93abd91827c9cd7a0f544a9f076dfb301ada5"
+    }
+  ]
+}

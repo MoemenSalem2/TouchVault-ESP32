@@ -1,0 +1,10 @@
+idf_component_register(
+    SRCS
+        "src/tv_crypto.c"
+        "src/tv_hid_keymap.c"
+        "src/tv_proximity.c"
+        "src/tv_touch.c"
+        "src/tv_cli_protocol.c"
+    INCLUDE_DIRS
+        "include"
+)
